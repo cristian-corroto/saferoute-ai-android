@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeRouteAI — Navega Madrid con seguridad</title>
+  <meta name="description" content="App Android que estima el nivel de riesgo de zonas de referencia de Madrid según la hora y el día. Descarga el APK." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://saferoute.cristiancorroto.com/" />
+  <meta property="og:title" content="SafeRouteAI — Navega Madrid con seguridad" />
+  <meta property="og:description" content="App Android que estima el nivel de riesgo de zonas de referencia de Madrid según la hora y el día. Descarga el APK." />
+  <meta property="og:image" content="https://saferoute.cristiancorroto.com/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Portada de SafeRouteAI: Navega Madrid con inteligencia a tu lado" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── VARIABLES ─────────────────────────────────────────── */
+    :root {
+      --bg:        #0D1117;
+      --bg2:       #161C27;
+      --bg3:       #1A2233;
+      --green:     #1DDB94;
+      --green2:    #13A06D;
+      --green-dim: rgba(29,219,148,0.12);
+      --blue:      #378ADD;
+      --yellow:    #F5C842;
+      --red:       #E24B4A;
+      --white:     #FFFFFF;
+      --muted:     #6B7A99;
+      --border:    rgba(29,219,148,0.15);
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    /* ─── RESET ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: var(--font-body);
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ─── CUSTOM CURSOR ─────────────────────────────────────── */
+    .cursor {
+      position: fixed; z-index: 9999;
+      width: 12px; height: 12px;
+      background: var(--green);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: width .2s, height .2s, opacity .2s;
+      mix-blend-mode: screen;
+    }
+    .cursor-ring {
+      position: fixed; z-index: 9998;
+      width: 36px; height: 36px;
+      border: 1.5px solid rgba(29,219,148,0.5);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: transform .12s ease, width .3s, height .3s;
+    }
+    body:hover .cursor { opacity: 1; }
+    a:hover ~ .cursor, button:hover ~ .cursor { width: 20px; height: 20px; }
+
+    /* ─── NOISE OVERLAY ─────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    /* ─── GRID BG ────────────────────────────────────────────── */
+    .grid-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(29,219,148,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(29,219,148,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+    }
+
+    /* ─── NAV ────────────────────────────────────────────────── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 60px;
+      background: rgba(13,17,23,0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      transition: padding .3s;
+    }
+    nav.scrolled { padding: 14px 60px; }
+    .nav-logo {
+      font-family: var(--font-head);
+      font-size: 1.3rem; font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .nav-logo span { color: var(--green); }
+    .nav-links { display: flex; gap: 36px; list-style: none; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none;
+      font-size: .875rem; font-weight: 500;
+      transition: color .2s; position: relative;
+    }
+    .nav-links a::after {
+      content: ''; position: absolute; bottom: -4px; left: 0;
+      width: 0; height: 1px; background: var(--green);
+      transition: width .3s;
+    }
+    .nav-links a:hover { color: var(--white); }
+    .nav-links a:hover::after { width: 100%; }
+    .nav-cta {
+      background: var(--green); color: #000;
+      padding: 10px 24px; border-radius: 6px;
+      font-weight: 700; font-size: .875rem;
+      text-decoration: none; font-family: var(--font-head);
+      transition: background .2s, transform .15s, box-shadow .2s;
+      box-shadow: 0 0 0 0 rgba(29,219,148,0);
+    }
+    .nav-cta:hover {
+      background: #1ff0a6;
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(29,219,148,0.4);
+    }
+
+    /* ─── HERO ───────────────────────────────────────────────── */
+    #hero {
+      position: relative; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 120px 60px 80px;
+      overflow: hidden;
+    }
+    .hero-glow {
+      position: absolute; top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 600px;
+      background: radial-gradient(ellipse, rgba(29,219,148,0.18) 0%, transparent 65%);
+      pointer-events: none;
+      animation: glow-pulse 4s ease-in-out infinite;
+    }
+    @keyframes glow-pulse {
+      0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); }
+      50% { opacity: 0.6; transform: translateX(-50%) scale(1.1); }
+    }
+    .hero-inner {
+      position: relative; z-index: 1;
+      display: grid; grid-template-columns: 1fr 1fr;
+      align-items: center; gap: 80px;
+      max-width: 1200px; width: 100%;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--green-dim); border: 1px solid var(--border);
+      color: var(--green); padding: 6px 16px; border-radius: 100px;
+      font-size: .75rem; font-family: var(--font-mono);
+      letter-spacing: 1px; margin-bottom: 28px;
+      animation: fade-up .8s ease both;
+    }
+    .badge-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: blink 1.5s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: clamp(2.8rem, 5vw, 4.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -2px;
+      animation: fade-up .8s .1s ease both;
+    }
+    .hero-title em {
+      font-style: normal;
+      color: var(--green);
+      position: relative;
+    }
+    .hero-sub {
+      margin-top: 24px;
+      font-size: 1.1rem; color: var(--muted);
+      line-height: 1.7; max-width: 480px;
+      animation: fade-up .8s .2s ease both;
+    }
+    .hero-actions {
+      display: flex; gap: 16px; margin-top: 40px; flex-wrap: wrap;
+      animation: fade-up .8s .3s ease both;
+    }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: var(--green); color: #000;
+      padding: 15px 32px; border-radius: 8px;
+      font-family: var(--font-head); font-weight: 700; font-size: 1rem;
+      text-decoration: none; transition: all .2s;
+      box-shadow: 0 0 40px rgba(29,219,148,0.3);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 60px rgba(29,219,148,0.5);
+      background: #1ff0a6;
+    }
+    .btn-primary svg { transition: transform .2s; }
+    .btn-primary:hover svg { transform: translateY(2px); }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 10px;
+      border: 1px solid var(--border); color: var(--white);
+      padding: 15px 32px; border-radius: 8px;
+      font-family: var(--font-head); font-weight: 600; font-size: 1rem;
+      text-decoration: none; transition: all .2s;
+      background: rgba(255,255,255,0.03);
+    }
+    .btn-secondary:hover {
+      border-color: var(--green);
+      background: var(--green-dim);
+      color: var(--green);
+    }
+    .hero-stats {
+      display: flex; gap: 40px; margin-top: 56px;
+      animation: fade-up .8s .4s ease both;
+    }
+    .stat { border-left: 2px solid var(--green); padding-left: 16px; }
+    .stat-num {
+      font-family: var(--font-mono); font-size: 1.6rem;
+      color: var(--green); font-weight: 700;
+    }
+    .stat-label { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+    /* ─── PHONE MOCKUP ───────────────────────────────────────── */
+    .hero-phone {
+      position: relative; display: flex;
+      justify-content: center; align-items: center;
+      animation: fade-up .8s .2s ease both;
+    }
+    .phone-glow-ring {
+      position: absolute;
+      width: 340px; height: 340px;
+      border-radius: 50%;
+      border: 1px solid rgba(29,219,148,0.2);
+      animation: spin-slow 20s linear infinite;
+    }
+    .phone-glow-ring::after {
+      content: '';
+      position: absolute; top: -3px; left: 50%;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      transform: translateX(-50%);
+      box-shadow: 0 0 16px var(--green);
+    }
+    .phone-glow-ring2 {
+      position: absolute;
+      width: 430px; height: 430px;
+      border-radius: 50%;
+      border: 1px solid rgba(55,138,221,0.12);
+      animation: spin-slow 30s linear infinite reverse;
+    }
+    @keyframes spin-slow { to { transform: rotate(360deg); } }
+    .phone-frame {
+      position: relative; z-index: 2;
+      width: 240px;
+      background: #0a0e14;
+      border-radius: 38px;
+      border: 2px solid rgba(255,255,255,0.12);
+      box-shadow:
+        0 40px 80px rgba(0,0,0,0.6),
+        0 0 0 1px rgba(255,255,255,0.05),
+        inset 0 0 40px rgba(0,0,0,0.5);
+      padding: 14px 10px;
+      animation: float 4s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-14px); }
+    }
+    .phone-notch {
+      width: 60px; height: 8px;
+      background: #0a0e14; border-radius: 10px;
+      margin: 0 auto 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .phone-screen {
+      background: #0D1117;
+      border-radius: 28px;
+      overflow: hidden;
+      aspect-ratio: 9/16;
+      position: relative;
+    }
+    /* Simulated app screen */
+    .app-header {
+      background: linear-gradient(180deg, #0D1117 0%, transparent 100%);
+      padding: 10px 12px 8px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+    }
+    .app-logo-text { font-family: var(--font-head); font-size: 13px; font-weight: 800; }
+    .app-logo-text span { color: var(--green); }
+    .app-status { font-size: 8px; color: var(--green); font-family: var(--font-mono); }
+    .app-map-bg {
+      width: 100%; height: 100%;
+      background:
+        radial-gradient(circle at 40% 55%, rgba(29,219,148,0.18) 0%, transparent 40%),
+        radial-gradient(circle at 65% 40%, rgba(226,75,74,0.25) 0%, transparent 30%),
+        radial-gradient(circle at 30% 70%, rgba(245,200,66,0.15) 0%, transparent 25%),
+        linear-gradient(135deg, #141b25 0%, #0f1520 100%);
+    }
+    /* Map grid lines */
+    .app-map-bg::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    /* Risk circles */
+    .map-circle {
+      position: absolute;
+      border-radius: 50%;
+      animation: pulse-ring 3s ease-in-out infinite;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { transform: translate(-50%,-50%) scale(1); opacity: 0.7; }
+      50% { transform: translate(-50%,-50%) scale(1.08); opacity: 1; }
+    }
+    .mc-red {
+      width: 70px; height: 70px;
+      background: rgba(226,75,74,0.25);
+      border: 2px solid rgba(226,75,74,0.6);
+      top: 42%; left: 62%;
+    }
+    .mc-yellow {
+      width: 55px; height: 55px;
+      background: rgba(245,200,66,0.2);
+      border: 2px solid rgba(245,200,66,0.5);
+      top: 60%; left: 35%;
+      animation-delay: .8s;
+    }
+    .mc-green {
+      width: 50px; height: 50px;
+      background: rgba(29,219,148,0.15);
+      border: 2px solid rgba(29,219,148,0.4);
+      top: 30%; left: 45%;
+      animation-delay: 1.4s;
+    }
+    /* User pin */
+    .map-pin {
+      position: absolute; top: 48%; left: 50%;
+      transform: translate(-50%,-50%);
+      width: 10px; height: 10px;
+      background: var(--blue);
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 0 0 4px rgba(55,138,221,0.3);
+      z-index: 3;
+    }
+    /* Bottom panel */
+    .app-panel {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(22,28,39,0.95);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(29,219,148,0.2);
+      border-radius: 16px 16px 0 0;
+      padding: 10px 12px;
+      z-index: 4;
+    }
+    .panel-handle {
+      width: 28px; height: 3px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px; margin: 0 auto 8px;
+    }
+    .panel-zone {
+      font-size: 9px; color: var(--muted);
+      font-family: var(--font-mono);
+    }
+    .panel-level {
+      display: flex; align-items: center; gap: 6px; margin: 4px 0;
+    }
+    .panel-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+    }
+    .panel-level-text {
+      font-family: var(--font-head); font-size: 11px; font-weight: 700;
+    }
+    .panel-pct {
+      font-family: var(--font-mono); font-size: 9px; color: var(--muted);
+      margin-top: 2px;
+    }
+    .panel-bar {
+      height: 3px; background: rgba(255,255,255,0.08);
+      border-radius: 2px; margin: 5px 0;
+      overflow: hidden;
+    }
+    .panel-bar-fill {
+      height: 100%; border-radius: 2px;
+      animation: bar-grow 2s ease both;
+    }
+    @keyframes bar-grow { from{width:0} }
+    .panel-advice {
+      font-size: 8px; color: var(--muted); line-height: 1.4;
+    }
+
+    /* ─── SECTION BASE ───────────────────────────────────────── */
+    section {
+      position: relative; z-index: 1;
+      padding: 120px 60px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: .7rem; letter-spacing: 3px;
+      color: var(--green); text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: var(--font-head);
+      font-size: clamp(2rem, 3.5vw, 3rem);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -1.5px;
+    }
+    .section-sub {
+      color: var(--muted); font-size: 1.05rem;
+      line-height: 1.7; margin-top: 16px;
+    }
+
+    /* ─── HOW IT WORKS ───────────────────────────────────────── */
+    #how { background: var(--bg); }
+    .steps-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 2px; margin-top: 64px;
+    }
+    .step-card {
+      background: var(--bg2);
+      padding: 40px 32px;
+      transition: background .3s, transform .3s;
+      position: relative; overflow: hidden;
+    }
+    .step-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--green), transparent);
+      opacity: 0; transition: opacity .3s;
+    }
+    .step-card:hover { background: var(--bg3); transform: translateY(-4px); }
+    .step-card:hover::before { opacity: 1; }
+    .step-num {
+      font-family: var(--font-mono);
+      font-size: 3.5rem; font-weight: 700;
+      color: rgba(29,219,148,0.12); line-height: 1;
+      margin-bottom: 20px;
+    }
+    .step-icon {
+      width: 48px; height: 48px; border-radius: 12px;
+      background: var(--green-dim); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; margin-bottom: 20px;
+    }
+    .step-title {
+      font-family: var(--font-head); font-weight: 700;
+      font-size: 1.1rem; margin-bottom: 12px;
+    }
+    .step-desc { color: var(--muted); font-size: .9rem; line-height: 1.6; }
+
+    /* ─── RISK LEVELS ────────────────────────────────────────── */
+    #levels {
+      background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 50%, var(--bg) 100%);
+    }
+    .levels-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 24px; margin-top: 64px;
+    }
+    .level-card {
+      border-radius: 16px;
+      padding: 40px 32px;
+      border: 1px solid;
+      position: relative; overflow: hidden;
+      transition: transform .3s, box-shadow .3s;
+    }
+    .level-card:hover { transform: translateY(-6px); }
+    .level-card.green {
+      background: rgba(29,219,148,0.06);
+      border-color: rgba(29,219,148,0.3);
+    }
+    .level-card.green:hover { box-shadow: 0 20px 60px rgba(29,219,148,0.15); }
+    .level-card.yellow {
+      background: rgba(245,200,66,0.06);
+      border-color: rgba(245,200,66,0.3);
+    }
+    .level-card.yellow:hover { box-shadow: 0 20px 60px rgba(245,200,66,0.15); }
+    .level-card.red {
+      background: rgba(226,75,74,0.06);
+      border-color: rgba(226,75,74,0.3);
+    }
+    .level-card.red:hover { box-shadow: 0 20px 60px rgba(226,75,74,0.15); }
+    .level-glow {
+      position: absolute; top: -60px; right: -60px;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      opacity: 0.15;
+    }
+    .green .level-glow { background: var(--green); }
+    .yellow .level-glow { background: var(--yellow); }
+    .red .level-glow { background: var(--red); }
+    .level-circle {
+      width: 64px; height: 64px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem; margin-bottom: 24px;
+      position: relative;
+    }
+    .green .level-circle { background: rgba(29,219,148,0.15); }
+    .yellow .level-circle { background: rgba(245,200,66,0.15); }
+    .red .level-circle { background: rgba(226,75,74,0.15); }
+    .level-name {
+      font-family: var(--font-head); font-size: 1.5rem;
+      font-weight: 800; margin-bottom: 8px;
+    }
+    .green .level-name { color: var(--green); }
+    .yellow .level-name { color: var(--yellow); }
+    .red .level-name { color: var(--red); }
+    .level-sub { color: var(--muted); font-size: .85rem; margin-bottom: 20px; }
+    .level-advice {
+      font-size: .875rem; line-height: 1.6;
+      padding: 14px 16px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+
+    /* ─── FEATURES ───────────────────────────────────────────── */
+    #features { background: var(--bg); }
+    .features-layout {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 80px; align-items: center; margin-top: 64px;
+    }
+    .feature-list { display: flex; flex-direction: column; gap: 12px; }
+    .feature-item {
+      display: flex; gap: 16px; padding: 20px;
+      border: 1px solid transparent; border-radius: 12px;
+      transition: all .3s; cursor: default;
+    }
+    .feature-item:hover, .feature-item.active {
+      border-color: var(--border);
+      background: var(--green-dim);
+    }
+    .feature-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 10px; background: var(--green-dim);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .feature-item:hover .feature-icon { background: var(--green); }
+    .feature-item-title {
+      font-family: var(--font-head); font-weight: 700;
+      font-size: .95rem; margin-bottom: 4px;
+    }
+    .feature-item-desc { color: var(--muted); font-size: .85rem; line-height: 1.5; }
+
+    /* Big phone on right */
+    .feature-phone-wrap {
+      display: flex; justify-content: center;
+      position: relative;
+    }
+    .feature-phone {
+      width: 260px; position: relative;
+      background: #0a0e14;
+      border-radius: 42px;
+      border: 2px solid rgba(255,255,255,0.1);
+      box-shadow: 0 60px 120px rgba(0,0,0,0.7), 0 0 60px rgba(29,219,148,0.1);
+      padding: 16px 12px;
+    }
+    .feature-phone::before {
+      content: '';
+      position: absolute; inset: -1px;
+      border-radius: 43px;
+      background: linear-gradient(135deg, rgba(29,219,148,0.3), transparent 40%, rgba(55,138,221,0.2));
+      z-index: -1;
+    }
+    .fp-notch {
+      width: 70px; height: 9px; border-radius: 10px;
+      background: #0a0e14;
+      border: 1px solid rgba(255,255,255,0.06);
+      margin: 0 auto 12px;
+    }
+    .fp-screen {
+      border-radius: 30px; overflow: hidden;
+      aspect-ratio: 9/17; background: #0D1117;
+      position: relative;
+    }
+    /* Search bar */
+    .fp-search {
+      position: absolute; top: 10px; left: 8px; right: 8px;
+      background: rgba(22,28,39,0.95);
+      border: 1px solid rgba(29,219,148,0.2);
+      border-radius: 10px; padding: 8px 12px;
+      z-index: 5;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .fp-search-icon { color: var(--green); font-size: 10px; }
+    .fp-search-text { font-size: 9px; color: var(--muted); font-family: var(--font-mono); }
+    /* Map */
+    .fp-map {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 55% 45%, rgba(226,75,74,0.3) 0%, transparent 28%),
+        radial-gradient(circle at 25% 65%, rgba(245,200,66,0.2) 0%, transparent 22%),
+        radial-gradient(circle at 70% 70%, rgba(29,219,148,0.15) 0%, transparent 20%),
+        #0f1520;
+    }
+    .fp-map::after {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .fp-user-dot {
+      position: absolute; top: 46%; left: 52%;
+      transform: translate(-50%,-50%);
+      width: 10px; height: 10px;
+      background: var(--blue); border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 0 0 5px rgba(55,138,221,0.25);
+      z-index: 3;
+    }
+    /* Big result panel */
+    .fp-result {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(22,28,39,0.97);
+      border-top: 1px solid rgba(226,75,74,0.4);
+      border-radius: 16px 16px 0 0;
+      padding: 12px 14px;
+      z-index: 6;
+    }
+    .fp-handle { width: 30px; height: 3px; background: rgba(255,255,255,0.15); border-radius: 2px; margin: 0 auto 10px; }
+    .fp-risk-header {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .fp-risk-badge {
+      padding: 3px 10px; border-radius: 100px;
+      font-family: var(--font-mono); font-size: 8px; font-weight: 700;
+    }
+    .fp-risk-zone { font-size: 9px; color: var(--muted); font-family: var(--font-mono); }
+    .fp-risk-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08); margin: 8px 0; }
+    .fp-risk-bar-fill { height: 100%; border-radius: 2px; }
+    .fp-risk-pct { font-family: var(--font-mono); font-size: 10px; }
+    .fp-advice { font-size: 8px; color: var(--muted); line-height: 1.4; margin-top: 6px; }
+    .fp-days {
+      display: flex; gap: 3px; margin-top: 8px;
+    }
+    .fp-day {
+      flex: 1; text-align: center; font-size: 7px;
+      padding: 3px 0; border-radius: 4px;
+      background: rgba(255,255,255,0.05);
+      color: var(--muted); font-family: var(--font-mono);
+    }
+    .fp-day.active { background: var(--green-dim); color: var(--green); }
+
+    /* ─── TECH STACK ─────────────────────────────────────────── */
+    #tech {
+      background: var(--bg2);
+      padding: 80px 60px;
+    }
+    .tech-grid {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px;
+    }
+    .tech-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: 100px;
+      border: 1px solid var(--border);
+      background: rgba(29,219,148,0.04);
+      font-size: .85rem; font-family: var(--font-mono);
+      transition: all .2s;
+    }
+    .tech-chip:hover {
+      border-color: var(--green);
+      background: var(--green-dim);
+      color: var(--green);
+      transform: translateY(-2px);
+    }
+    .tech-chip-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* ─── DOWNLOAD ───────────────────────────────────────────── */
+    #download {
+      background: var(--bg);
+      padding: 140px 60px;
+      text-align: center;
+    }
+    .download-card {
+      max-width: 700px; margin: 0 auto;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 64px 48px;
+      position: relative; overflow: hidden;
+    }
+    .download-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(29,219,148,0.1) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .download-icon {
+      width: 80px; height: 80px; margin: 0 auto 28px;
+      background: var(--green-dim);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem;
+    }
+    .download-title {
+      font-family: var(--font-head); font-size: 2.2rem;
+      font-weight: 800; letter-spacing: -1px; margin-bottom: 16px;
+    }
+    .download-sub {
+      color: var(--muted); margin-bottom: 40px;
+      line-height: 1.7; font-size: 1rem;
+    }
+    .download-btn {
+      display: inline-flex; align-items: center; gap: 12px;
+      background: var(--green); color: #000;
+      padding: 18px 48px; border-radius: 12px;
+      font-family: var(--font-head); font-weight: 700;
+      font-size: 1.1rem; text-decoration: none;
+      transition: all .25s;
+      box-shadow: 0 0 60px rgba(29,219,148,0.35);
+      position: relative;
+    }
+    .download-btn::after {
+      content: '';
+      position: absolute; inset: 0; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    }
+    .download-btn:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 0 90px rgba(29,219,148,0.5);
+      background: #1ff0a6;
+    }
+    .download-meta {
+      margin-top: 20px;
+      display: flex; justify-content: center; gap: 24px;
+      flex-wrap: wrap;
+    }
+    .download-meta-item {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .8rem; color: var(--muted); font-family: var(--font-mono);
+    }
+    .download-meta-item::before { content: '✓'; color: var(--green); }
+
+    /* ─── FOOTER ─────────────────────────────────────────────── */
+    footer {
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      padding: 40px 60px;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 20px;
+    }
+    .footer-logo {
+      font-family: var(--font-head); font-weight: 800; font-size: 1.1rem;
+    }
+    .footer-logo span { color: var(--green); }
+    .footer-credit { color: var(--muted); font-size: .8rem; font-family: var(--font-mono); }
+    .footer-credit a { color: var(--green); text-decoration: none; }
+
+    /* ─── SCROLL REVEAL ──────────────────────────────────────── */
+    .reveal {
+      opacity: 0; transform: translateY(30px);
+      transition: opacity .7s ease, transform .7s ease;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ─── ANIMATIONS ─────────────────────────────────────────── */
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ─── SCROLLBAR ──────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--green2); border-radius: 3px; }
+
+    /* ─── RESPONSIVE ─────────────────────────────────────────── */
+    @media(max-width: 900px) {
+      nav { padding: 16px 24px; }
+      .nav-links { display: none; }
+      section { padding: 80px 24px; }
+      #tech { padding: 60px 24px; }
+      #download { padding: 80px 24px; }
+      footer { padding: 30px 24px; }
+      .hero-inner { grid-template-columns: 1fr; gap: 48px; }
+      .hero-phone { order: -1; }
+      .steps-grid { grid-template-columns: 1fr; gap: 2px; }
+      .levels-grid { grid-template-columns: 1fr; }
+      .features-layout { grid-template-columns: 1fr; }
+      .feature-phone-wrap { display: none; }
+    }
+
+    /* ─── MARQUEE ────────────────────────────────────────────── */
+    .marquee-wrap {
+      overflow: hidden; padding: 24px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg2);
+    }
+    .marquee-track {
+      display: flex; gap: 48px;
+      animation: marquee 25s linear infinite;
+      white-space: nowrap;
+    }
+    .marquee-item {
+      font-family: var(--font-mono); font-size: .75rem;
+      color: var(--muted); letter-spacing: 1px;
+      display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+    }
+    .marquee-item::after {
+      content: '◆'; color: var(--green); font-size: .5rem;
+    }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+  </style>
+</head>
+<body>
+
+  <!-- Custom cursor -->
+  <div class="cursor" id="cursor"></div>
+  <div class="cursor-ring" id="cursor-ring"></div>
+
+  <!-- Background -->
+  <div class="grid-bg"></div>
+
+  <!-- ─── NAV ─────────────────────────────────────────────────── -->
+  <nav id="navbar">
+    <div class="nav-logo">Safe<span>Route</span>AI</div>
+    <ul class="nav-links">
+      <li><a href="#how">Cómo funciona</a></li>
+      <li><a href="#levels">Niveles de riesgo</a></li>
+      <li><a href="#features">Funciones</a></li>
+      <li><a href="#download">Descargar</a></li>
+    </ul>
+    <a href="#download" class="nav-cta">⬇ Descargar APK</a>
+  </nav>
+
+  <!-- ─── HERO ──────────────────────────────────────────────────── -->
+  <section id="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-inner">
+      <div class="hero-content">
+        <div class="hero-badge">
+          <div class="badge-dot"></div>
+          VERSIÓN 1.0 · MADRID
+        </div>
+        <h1 class="hero-title">
+          Navega Madrid<br>con <em>inteligencia</em><br>a tu lado
+        </h1>
+        <p class="hero-sub">
+          SafeRouteAI estima el nivel de riesgo de zonas de referencia de Madrid según la hora y el día.
+          Inteligencia artificial, mapas interactivos y alertas claras — todo en tu móvil.
+        </p>
+        <div class="hero-actions">
+          <a href="#download" class="btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Descargar APK gratis
+          </a>
+          <a href="#how" class="btn-secondary">
+            Ver cómo funciona →
+          </a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat">
+            <div class="stat-num">3</div>
+            <div class="stat-label">Niveles de alerta</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">6</div>
+            <div class="stat-label">Zonas de referencia</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num">10.000</div>
+            <div class="stat-label">Registros simulados</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone mockup -->
+      <div class="hero-phone">
+        <div class="phone-glow-ring2"></div>
+        <div class="phone-glow-ring"></div>
+        <div class="phone-frame">
+          <div class="phone-notch"></div>
+          <div class="phone-screen">
+            <div class="app-header">
+              <span class="app-logo-text">SafeRoute<span>AI</span></span>
+              <span class="app-status">● API conectada</span>
+            </div>
+            <div class="app-map-bg">
+              <div class="map-circle mc-red"></div>
+              <div class="map-circle mc-yellow"></div>
+              <div class="map-circle mc-green"></div>
+              <div class="map-pin"></div>
+            </div>
+            <div class="app-panel">
+              <div class="panel-handle"></div>
+              <div class="panel-zone">📍 Lavapiés · 0.3 km</div>
+              <div class="panel-level">
+                <div class="panel-dot" style="background:#E24B4A"></div>
+                <span class="panel-level-text" style="color:#E24B4A">ZONA ROJA</span>
+              </div>
+              <div class="panel-pct">Riesgo: 82.4%</div>
+              <div class="panel-bar">
+                <div class="panel-bar-fill" style="width:82%;background:#E24B4A"></div>
+              </div>
+              <div class="panel-advice">Zona de alto riesgo. Evita esta área, especialmente de noche.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── MARQUEE ───────────────────────────────────────────────── -->
+  <div class="marquee-wrap">
+    <div class="marquee-track">
+      <span class="marquee-item">ANDROID STUDIO</span>
+      <span class="marquee-item">KOTLIN</span>
+      <span class="marquee-item">PYTHON · FASTAPI</span>
+      <span class="marquee-item">MACHINE LEARNING</span>
+      <span class="marquee-item">RANDOM FOREST</span>
+      <span class="marquee-item">GOOGLE MAPS SDK</span>
+      <span class="marquee-item">RETROFIT</span>
+      <span class="marquee-item">SCIKIT-LEARN</span>
+      <span class="marquee-item">UBICACIÓN GPS</span>
+      <span class="marquee-item">INTELIGENCIA ARTIFICIAL</span>
+      <!-- repeated for seamless loop -->
+      <span class="marquee-item">ANDROID STUDIO</span>
+      <span class="marquee-item">KOTLIN</span>
+      <span class="marquee-item">PYTHON · FASTAPI</span>
+      <span class="marquee-item">MACHINE LEARNING</span>
+      <span class="marquee-item">RANDOM FOREST</span>
+      <span class="marquee-item">GOOGLE MAPS SDK</span>
+      <span class="marquee-item">RETROFIT</span>
+      <span class="marquee-item">SCIKIT-LEARN</span>
+      <span class="marquee-item">UBICACIÓN GPS</span>
+      <span class="marquee-item">INTELIGENCIA ARTIFICIAL</span>
+    </div>
+  </div>
+
+  <!-- ─── HOW IT WORKS ──────────────────────────────────────────── -->
+  <section id="how">
+    <div class="container">
+      <div class="reveal">
+        <div class="section-label">// cómo funciona</div>
+        <h2 class="section-title">Tres pasos.<br>Un resultado claro.</h2>
+        <p class="section-sub">Sin complicaciones. Abre la app, elige una zona y SafeRouteAI hace el resto.</p>
+      </div>
+      <div class="steps-grid reveal">
+        <div class="step-card">
+          <div class="step-num">01</div>
+          <div class="step-icon">📍</div>
+          <div class="step-title">Abre el mapa</div>
+          <p class="step-desc">Verás Madrid con círculos de colores sobre las zonas. La app detecta tu ubicación automáticamente vía GPS.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">02</div>
+          <div class="step-icon">🔍</div>
+          <div class="step-title">Busca o toca</div>
+          <p class="step-desc">Escribe una calle, barrio o lugar de Madrid. O simplemente toca el mapa en la zona que quieres consultar.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">03</div>
+          <div class="step-icon">🤖</div>
+          <div class="step-title">La IA responde</div>
+          <p class="step-desc">Recibes el nivel de riesgo, el porcentaje y un consejo. La primera consulta puede tardar unos segundos si el servidor estaba inactivo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── RISK LEVELS ───────────────────────────────────────────── -->
+  <section id="levels">
+    <div class="container">
+      <div class="reveal">
+        <div class="section-label">// niveles de riesgo</div>
+        <h2 class="section-title">Tres colores.<br>Un idioma universal.</h2>
+        <p class="section-sub">SafeRouteAI habla claro. No hay términos técnicos, solo información que puedes leer de un vistazo.</p>
+      </div>
+      <div class="levels-grid">
+        <div class="level-card green reveal">
+          <div class="level-glow"></div>
+          <div class="level-circle">🟢</div>
+          <div class="level-name">VERDE</div>
+          <div class="level-sub">Zona segura</div>
+          <div class="level-advice">
+            Puedes circular con total tranquilidad. La IA no detecta patrones de riesgo significativos en esta zona y a esta hora.
+          </div>
+        </div>
+        <div class="level-card yellow reveal" style="transition-delay:.1s">
+          <div class="level-glow"></div>
+          <div class="level-circle">🟡</div>
+          <div class="level-name">AMARILLO</div>
+          <div class="level-sub">Precaución</div>
+          <div class="level-advice">
+            Zona con cierto riesgo. Circula con precaución, mantén atención a tu entorno y evita zonas poco iluminadas.
+          </div>
+        </div>
+        <div class="level-card red reveal" style="transition-delay:.2s">
+          <div class="level-glow"></div>
+          <div class="level-circle">🔴</div>
+          <div class="level-name">ROJO</div>
+          <div class="level-sub">Alto riesgo</div>
+          <div class="level-advice">
+            Zona de alto riesgo. Evita esta área, especialmente de noche. Considera una ruta alternativa.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── FEATURES ─────────────────────────────────────────────── -->
+  <section id="features">
+    <div class="container">
+      <div class="reveal">
+        <div class="section-label">// funcionalidades</div>
+        <h2 class="section-title">Todo lo que necesitas,<br>nada más.</h2>
+        <p class="section-sub">Diseñada para ser directa. Cada función tiene un propósito claro.</p>
+      </div>
+      <div class="features-layout">
+        <div class="feature-list reveal">
+          <div class="feature-item active">
+            <div class="feature-icon">🗺️</div>
+            <div>
+              <div class="feature-item-title">Mapa interactivo</div>
+              <div class="feature-item-desc">Google Maps integrado con círculos de colores sobre las zonas. Zoom, desplazamiento y toque intuitivo.</div>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">🕐</div>
+            <div>
+              <div class="feature-item-title">Simulador de hora</div>
+              <div class="feature-item-desc">Un deslizador para cambiar la hora del análisis. Comprueba si una zona es segura de noche aunque sea de día.</div>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">🔎</div>
+            <div>
+              <div class="feature-item-title">Buscador de lugares</div>
+              <div class="feature-item-desc">Escribe una calle, barrio o lugar de Madrid. La app lo localiza y lo asigna a la zona de referencia más cercana.</div>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">📡</div>
+            <div>
+              <div class="feature-item-title">Detección GPS automática</div>
+              <div class="feature-item-desc">Pulsa "Mi ubicación" y la app analiza exactamente donde estás ahora mismo, sin que tengas que escribir nada.</div>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">⏱️</div>
+            <div>
+              <div class="feature-item-title">Botón "Ahora"</div>
+              <div class="feature-item-desc">Sincroniza automáticamente el análisis con la hora actual del sistema. Siempre actualizado.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Second phone mockup -->
+        <div class="feature-phone-wrap reveal" style="transition-delay:.2s">
+          <div class="feature-phone">
+            <div class="fp-notch"></div>
+            <div class="fp-screen">
+              <div class="fp-search">
+                <span class="fp-search-icon">🔍</span>
+                <span class="fp-search-text">Buscar dirección...</span>
+              </div>
+              <div class="fp-map">
+                <div class="fp-user-dot"></div>
+              </div>
+              <div class="fp-result">
+                <div class="fp-handle"></div>
+                <div class="fp-risk-header">
+                  <span class="fp-risk-badge" style="background:rgba(226,75,74,0.15);color:#E24B4A;border:1px solid rgba(226,75,74,0.4)">● ROJO</span>
+                  <span class="fp-risk-zone">📍 Lavapiés · 0.3 km</span>
+                </div>
+                <div class="fp-risk-pct" style="color:#E24B4A">82.4% de riesgo</div>
+                <div class="fp-risk-bar">
+                  <div class="fp-risk-bar-fill" style="width:82%;background:#E24B4A"></div>
+                </div>
+                <div class="fp-advice">Zona de alto riesgo. Evita esta área, especialmente de noche.</div>
+                <div class="fp-days">
+                  <div class="fp-day">L</div>
+                  <div class="fp-day">M</div>
+                  <div class="fp-day">X</div>
+                  <div class="fp-day active">J</div>
+                  <div class="fp-day">V</div>
+                  <div class="fp-day">S</div>
+                  <div class="fp-day">D</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── TECH ──────────────────────────────────────────────────── -->
+  <div id="tech">
+    <div class="container">
+      <div class="reveal">
+        <div class="section-label">// tecnologías</div>
+        <h2 class="section-title" style="font-size:1.8rem">Construida con herramientas reales</h2>
+      </div>
+      <div class="tech-grid reveal">
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#1DDB94"></span>Android Studio</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#1DDB94"></span>Kotlin</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#1DDB94"></span>Google Maps SDK</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#1DDB94"></span>Retrofit / OkHttp</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#1DDB94"></span>ViewModel + StateFlow</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>Python 3</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>FastAPI</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>Scikit-learn</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>Random Forest</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>Pandas / NumPy</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#378ADD"></span>Uvicorn</span>
+        <span class="tech-chip"><span class="tech-chip-dot" style="background:#F5C842"></span>Haversine GPS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── DOWNLOAD ──────────────────────────────────────────────── -->
+  <section id="download">
+    <div class="container">
+      <div class="download-card reveal">
+        <div class="download-icon">📱</div>
+        <h2 class="download-title">Descarga SafeRouteAI</h2>
+        <p class="download-sub">
+          Disponible como APK para instalar directamente en dispositivos Android 8.0 o superior.
+          Sin registro, sin suscripción, completamente gratuita.
+        </p>
+        <a href="SafeRouteAI.apk" class="download-btn" download>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Descargar APK — v1.0
+        </a>
+        <div class="download-meta">
+          <span class="download-meta-item">Android 8.0+</span>
+          <span class="download-meta-item">Requiere GPS</span>
+          <span class="download-meta-item">Requiere red local</span>
+          <span class="download-meta-item">Código abierto</span>
+        </div>
+      </div>
+
+      <!-- Install instructions -->
+      <div class="reveal" style="max-width:700px;margin:48px auto 0;transition-delay:.15s">
+        <div class="section-label" style="text-align:center">// cómo instalar</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px">
+          <div style="text-align:center;padding:24px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:12px">
+            <div style="font-size:1.8rem;margin-bottom:12px">⬇️</div>
+            <div style="font-family:var(--font-head);font-weight:700;font-size:.9rem;margin-bottom:6px">1. Descarga</div>
+            <div style="color:var(--muted);font-size:.8rem">Descarga el archivo .apk en tu Android</div>
+          </div>
+          <div style="text-align:center;padding:24px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:12px">
+            <div style="font-size:1.8rem;margin-bottom:12px">⚙️</div>
+            <div style="font-family:var(--font-head);font-weight:700;font-size:.9rem;margin-bottom:6px">2. Activa</div>
+            <div style="color:var(--muted);font-size:.8rem">Permite instalar apps de fuentes desconocidas en Ajustes</div>
+          </div>
+          <div style="text-align:center;padding:24px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:12px">
+            <div style="font-size:1.8rem;margin-bottom:12px">🚀</div>
+            <div style="font-family:var(--font-head);font-weight:700;font-size:.9rem;margin-bottom:6px">3. Instala</div>
+            <div style="color:var(--muted);font-size:.8rem">Abre el APK, instala y ¡ya puedes usarla!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── FOOTER ────────────────────────────────────────────────── -->
+  <footer>
+    <div class="footer-logo">Safe<span>Route</span>AI</div>
+    <div class="footer-credit">
+      Proyecto de <a href="#">Cristian Corroto Otero</a> · Android Studio · 2025–2026
+    </div>
+    <div style="font-family:var(--font-mono);font-size:.75rem;color:var(--muted)">
+      Hecho con 💚, Kotlin y apoyo de IA<br>Proyecto educativo: las predicciones usan datos simulados y no deben usarse para decisiones de seguridad.
+    </div>
+  </footer>
+
+  <!-- ─── JS ────────────────────────────────────────────────────── -->
+  <script>
+    // Custom cursor
+    const cursor = document.getElementById('cursor');
+    const ring = document.getElementById('cursor-ring');
+    let mx = 0, my = 0, rx = 0, ry = 0;
+    document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+    function animCursor() {
+      cursor.style.left = mx + 'px';
+      cursor.style.top = my + 'px';
+      rx += (mx - rx) * 0.12;
+      ry += (my - ry) * 0.12;
+      ring.style.left = rx + 'px';
+      ring.style.top = ry + 'px';
+      requestAnimationFrame(animCursor);
+    }
+    animCursor();
+    document.querySelectorAll('a, button, .feature-item, .step-card, .level-card, .tech-chip').forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        cursor.style.width = '20px';
+        cursor.style.height = '20px';
+        ring.style.width = '50px';
+        ring.style.height = '50px';
+      });
+      el.addEventListener('mouseleave', () => {
+        cursor.style.width = '12px';
+        cursor.style.height = '12px';
+        ring.style.width = '36px';
+        ring.style.height = '36px';
+      });
+    });
+
+    // Nav scroll
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      navbar.classList.toggle('scrolled', window.scrollY > 40);
+    });
+
+    // Scroll reveal
+    const revealEls = document.querySelectorAll('.reveal');
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    revealEls.forEach(el => obs.observe(el));
+
+    // Feature items hover
+    const featureItems = document.querySelectorAll('.feature-item');
+    featureItems.forEach(item => {
+      item.addEventListener('mouseenter', () => {
+        featureItems.forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      });
+    });
+
+    // Animated counters
+    function animateCounter(el, target, suffix = '') {
+      let start = 0;
+      const step = target / 60;
+      const timer = setInterval(() => {
+        start += step;
+        if (start >= target) { el.textContent = target + suffix; clearInterval(timer); return; }
+        el.textContent = Math.floor(start) + suffix;
+      }, 16);
+    }
+
+    // Trigger counters on scroll into view
+    const statsObs = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) {
+        statsObs.disconnect();
+      }
+    }, { threshold: 0.5 });
+    const statsEl = document.querySelector('.hero-stats');
+    if (statsEl) statsObs.observe(statsEl);
+  </script>
+</body>
+</html>
